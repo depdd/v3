@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>股票回购注销查询系统 V3</title>
+    <link href="https://cdn.bootcdn.net/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.bootcdn.net/ajax/libs/bootstrap-icons/1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root {
+            --completed-color: #28a745;
+            --ongoing-color: #ffc107;
+            --pending-color: #6c757d;
+        }
+        * { box-sizing: border-box; }
+        html { font-size: 14px; }
+        body {
+            background-color: #f5f5f5;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            margin: 0;
+        }
+        .navbar-custom {
+            background: linear-gradient(135deg, #1a237e 0%, #283593 100%);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .navbar-brand { color: #fff !important; font-weight: bold; font-size: 1.2rem; }
+        .filter-section {
+            background-color: #fff; padding: 12px 15px; margin-bottom: 12px;
+            border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .tab-buttons { display: flex; gap: 8px; margin-bottom: 12px; }
+        .tab-btn {
+            flex: 1; padding: 10px 16px; border: 2px solid transparent; border-radius: 8px;
+            font-weight: bold; font-size: 0.95rem; cursor: pointer; transition: all 0.3s;
+            background: #fff; color: #333; text-align: center;
+        }
+        .tab-btn:hover { transform: translateY(-1px); box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .tab-btn.active-completed { background: var(--completed-color); color: #fff; border-color: var(--completed-color); }
+        .tab-btn.active-ongoing { background: var(--ongoing-color); color: #333; border-color: var(--ongoing-color); }
+        .tab-btn.active-pending { background: var(--pending-color); color: #fff; border-color: var(--pending-color); }
+        .tab-btn .badge { margin-left: 6px; font-size: 0.75rem; }
+        .table-container {
+            background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            overflow: hidden;
+        }
+        .table-wrapper { overflow-x: auto; }
+        .data-table {
+            width: 100%; border-collapse: collapse; font-size: 0.85rem;
+        }
+        .data-table thead th {
+            background: #f8f9fa; padding: 10px 12px; text-align: left;
+            font-weight: 600; white-space: nowrap; border-bottom: 2px solid #dee2e6;
+            position: sticky; top: 0; z-index: 1; cursor: pointer;
+            user-select: none;
+        }
+        .data-table thead th:hover { background: #e9ecef; }
+        .data-table thead th .sort-icon { margin-left: 4px; opacity: 0.4; }
+        .data-table thead th.sorted .sort-icon { opacity: 1; }
+        .data-table tbody tr {
+            border-bottom: 1px solid #f0f0f0; transition: background 0.15s;
+        }
+        .data-table tbody tr:hover { background: #f0f7ff; }
+        .data-table tbody td {
+            padding: 8px 12px; white-space: nowrap; vertical-align: middle;
+        }
+        .data-table tbody td.wrap { white-space: normal; word-break: break-all; min-width: 120px; }
+        .stock-code { color: #666; font-family: monospace; }
+        .stock-name { font-weight: 600; }
+        .text-money { color: #28a745; font-weight: 600; }
+        .text-shares { color: #dc3545; font-weight: 600; }
+        .text-date { color: #555; }
+        .progress-cell { min-width: 120px; }
+.progress-mini {
+    height: 16px; border-radius: 8px; background: #e9ecef; overflow: hidden;
+    display: flex; align-items: center; position: relative;
+}
+.progress-mini-bar {
+    height: 100%; border-radius: 8px; transition: width 0.4s;
+    min-width: 4px;
+}
+.progress-mini-text {
+    position: absolute; left: 8px; right: 8px;
+    font-size: 0.7rem; font-weight: bold;
+    display: flex; align-items: center; height: 100%;
+}
+        .cancel-done { color: #28a745; font-weight: 600; }
+        .cancel-ing { color: #fd7e14; font-weight: 600; }
+        .cancel-none { color: #999; }
+        .return-cell { font-size: 0.75rem; white-space: nowrap; }
+        .return-cell span { margin: 0 1px; }
+        .text-success { color: #28a745 !important; }
+        .text-danger { color: #dc3545 !important; }
+        .text-muted { color: #999 !important; }
+        .link-icon { color: #0d6efd; text-decoration: none; font-size: 1rem; }
+        .link-icon:hover { color: #0a58ca; }
+        .empty-row td { text-align: center; padding: 40px; color: #999; }
+        .pagination-wrapper {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 12px 15px; background: #fff; border-top: 1px solid #eee;
+        }
+        .pagination-info { color: #666; font-size: 0.85rem; }
+        .pagination-controls { display: flex; gap: 5px; align-items: center; }
+        .pagination-controls .page-btn {
+            min-width: 32px; height: 32px; border: 1px solid #dee2e6; background: #fff;
+            border-radius: 4px; cursor: pointer; font-size: 0.85rem; transition: all 0.2s;
+        }
+        .pagination-controls .page-btn:hover { background: #e9ecef; }
+        .pagination-controls .page-btn.active { background: #0d6efd; color: #fff; border-color: #0d6efd; }
+        .pagination-controls .page-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .pagination-controls .page-jump { margin-left: 10px; }
+        .pagination-controls .page-jump input {
+            width: 50px; text-align: center; border: 1px solid #dee2e6;
+            border-radius: 4px; padding: 4px; margin: 0 5px;
+        }
+        .footer-info {
+            background: #fff; padding: 10px; text-align: center;
+            color: #666; font-size: 0.8rem; margin-top: 12px; border-top: 1px solid #ddd;
+        }
+        .detail-modal .modal-dialog { max-width: min(96vw, 700px); }
+        .detail-modal table { table-layout: fixed; width: 100%; }
+        .detail-modal table td { padding: 6px 10px; font-size: 0.9rem; vertical-align: middle; }
+        .detail-modal table td:first-child { width: 110px; font-weight: 600; }
+        .detail-modal table td:last-child { word-break: break-all; }
+        .detail-section { margin-bottom: 12px; }
+        .detail-section h6 {
+            color: #1a237e; font-weight: bold; border-bottom: 2px solid #1a237e;
+            padding-bottom: 4px; margin-bottom: 8px; font-size: 0.95rem;
+        }
+        .summary-section { margin-bottom: 12px; }
+        .summary-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 10px; padding: 15px; color: #fff;
+        }
+        .summary-card h6 { margin: 0 0 12px 0; font-weight: 600; font-size: 0.9rem; }
+        .summary-grid { display: flex; flex-wrap: wrap; gap: 15px; }
+        .summary-item {
+            background: rgba(255,255,255,0.15); border-radius: 6px;
+            padding: 8px 12px; min-width: 100px;
+        }
+        .summary-label { display: block; font-size: 0.7rem; opacity: 0.9; }
+        .summary-value { display: block; font-size: 1rem; font-weight: bold; }
+        .summary-value.positive { color: #90EE90; }
+        .summary-value.negative { color: #FFB6C1; }
+        @media (max-width: 768px) {
+            .tab-btn { padding: 8px 10px; font-size: 0.85rem; }
+            .data-table { font-size: 0.8rem; }
+            .data-table thead th, .data-table tbody td { padding: 6px 8px; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-custom">
+        <div class="container-fluid px-3">
+            <a class="navbar-brand" href="#"><i class="bi bi-graph-down-arrow me-2"></i>股票回购注销查询系统 V3</a>
+        </div>
+    </nav>
+
+    <div class="container-fluid px-3 mt-3">
+        <div class="filter-section">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-3 col-6">
+                    <label class="form-label mb-1 small">关键词搜索</label>
+                    <input type="text" class="form-control form-control-sm" id="searchInput" placeholder="股票代码/名称">
+                </div>
+                <div class="col-md-2 col-6">
+                    <label class="form-label mb-1 small">开始日期</label>
+                    <input type="date" class="form-control form-control-sm" id="startDate" value="2026-01-01">
+                </div>
+                <div class="col-md-2 col-6">
+                    <label class="form-label mb-1 small">结束日期</label>
+                    <input type="date" class="form-control form-control-sm" id="endDate" value="{{ current_date }}">
+                </div>
+                <div class="col-md-5 col-6 d-flex gap-2">
+                    <button class="btn btn-primary btn-sm" id="searchBtn"><i class="bi bi-search"></i> 搜索</button>
+                    <button class="btn btn-outline-secondary btn-sm" id="resetBtn"><i class="bi bi-arrow-counterclockwise"></i> 重置</button>
+                    <button class="btn btn-outline-success btn-sm" id="exportBtn"><i class="bi bi-download"></i> 导出Excel</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-buttons">
+            <button class="tab-btn active-completed" data-status="completed" onclick="switchTab('completed')">
+                <i class="bi bi-check-circle me-1"></i>已回购完成<span class="badge bg-light text-dark" id="completedCount">0</span>
+            </button>
+            <button class="tab-btn" data-status="ongoing" onclick="switchTab('ongoing')">
+                <i class="bi bi-arrow-repeat me-1"></i>回购进行中<span class="badge bg-light text-dark" id="ongoingCount">0</span>
+            </button>
+            <button class="tab-btn" data-status="pending" onclick="switchTab('pending')">
+                <i class="bi bi-clock me-1"></i>未回购<span class="badge bg-light text-dark" id="pendingCount">0</span>
+            </button>
+        </div>
+
+        <div class="summary-section" id="summarySection" style="display:none;">
+            <div class="summary-card">
+                <h6><i class="bi bi-bar-chart-line me-1"></i>全样本收益统计 (筛选区间内已完成股票)</h6>
+                <div class="summary-grid">
+                    <div class="summary-item">
+                        <span class="summary-label">样本数</span>
+                        <span class="summary-value" id="summaryCount">-</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">T+5平均收益</span>
+                        <span class="summary-value" id="summary5Stock">-</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">T+5平均超额</span>
+                        <span class="summary-value" id="summary5Excess">-</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">T+10平均收益</span>
+                        <span class="summary-value" id="summary10Stock">-</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">T+10平均超额</span>
+                        <span class="summary-value" id="summary10Excess">-</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">T+20平均收益</span>
+                        <span class="summary-value" id="summary20Stock">-</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">T+20平均超额</span>
+                        <span class="summary-value" id="summary20Excess">-</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">T+30平均收益</span>
+                        <span class="summary-value" id="summary30Stock">-</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">T+30平均超额</span>
+                        <span class="summary-value" id="summary30Excess">-</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <div class="table-wrapper">
+                <table class="data-table" id="dataTable">
+                    <thead id="tableHead"></thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+            <div class="pagination-wrapper" id="paginationWrapper">
+                <div class="pagination-info" id="paginationInfo">共 0 条，第 1/1 页</div>
+                <div class="pagination-controls" id="paginationControls"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer-info">
+        <p class="mb-1">数据更新时间：<span id="updateTime">—</span></p>
+        <p class="mb-0 text-primary fw-bold"><i class="bi bi-database me-1"></i>数据来源：东方财富网</p>
+    </div>
+
+    <div class="modal fade detail-modal" id="detailModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title" id="detailModalTitle">详细信息</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="detailModalBody"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                    <a href="#" target="_blank" class="btn btn-outline-primary" id="eastmoneyLink" style="display:none">
+                        <i class="bi bi-globe"></i> 东方财富详情
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.bootcdn.net/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.bootcdn.net/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+    <script>
+        let allData = null;
+        let currentTab = 'completed';
+        let sortField = '';
+        let sortDir = 'desc';
+        let currentPage = 1;
+        let pageSize = 20;
+        let sortedData = [];
+
+        $(document).ready(function() {
+            loadData();
+            $('#searchBtn').click(handleSearch);
+            $('#searchInput').keypress(function(e) { if (e.which === 13) handleSearch(); });
+            $('#resetBtn').click(resetFilters);
+            $('#exportBtn').click(exportData);
+        });
+
+        function loadData() {
+            const startDate = $('#startDate').val();
+            const endDate = $('#endDate').val();
+            let url = '/api/buyback/search';
+            let params = [];
+            if (startDate) params.push('start_date=' + encodeURIComponent(startDate));
+            if (endDate) params.push('end_date=' + encodeURIComponent(endDate));
+            if (params.length > 0) url += '?' + params.join('&');
+
+            $.ajax({
+                url: url, method: 'GET',
+                success: function(response) {
+                    allData = response.data;
+                    var t = response.last_update;
+                    $('#updateTime').text(t || '—');
+                    updateCounts();
+                    renderTable();
+                    loadSummary();
+                },
+                error: function() { alert('加载失败，请刷新重试'); }
+            });
+        }
+
+        function loadSummary() {
+            if (currentTab !== 'completed') {
+                $('#summarySection').hide();
+                return;
+            }
+            
+            const startDate = $('#startDate').val();
+            const endDate = $('#endDate').val();
+            let url = '/api/buyback/summary';
+            let params = [];
+            if (startDate) params.push('start_date=' + encodeURIComponent(startDate));
+            if (endDate) params.push('end_date=' + encodeURIComponent(endDate));
+            if (params.length > 0) url += '?' + params.join('&');
+
+            $.ajax({
+                url: url, method: 'GET',
+                success: function(response) {
+                    if (response.status === 'success') {
+                        const data = response.data;
+                        $('#summarySection').show();
+                        $('#summaryCount').text(data.total_count || 0);
+                        
+                        function formatValue(val) {
+                            if (val === null || val === undefined) return '-';
+                            const cls = val >= 0 ? 'positive' : 'negative';
+                            return `<span class="${cls}">${val >= 0 ? '+' : ''}${val.toFixed(2)}%</span>`;
+                        }
+                        
+                        $('#summary5Stock').html(formatValue(data.avg_5_stock));
+                        $('#summary5Excess').html(formatValue(data.avg_5_excess));
+                        $('#summary10Stock').html(formatValue(data.avg_10_stock));
+                        $('#summary10Excess').html(formatValue(data.avg_10_excess));
+                        $('#summary20Stock').html(formatValue(data.avg_20_stock));
+                        $('#summary20Excess').html(formatValue(data.avg_20_excess));
+                        $('#summary30Stock').html(formatValue(data.avg_30_stock));
+                        $('#summary30Excess').html(formatValue(data.avg_30_excess));
+                    }
+                }
+            });
+        }
+
+        function handleSearch() {
+            const keyword = $('#searchInput').val().trim();
+            const startDate = $('#startDate').val();
+            const endDate = $('#endDate').val();
+            let url = '/api/buyback/search';
+            let params = [];
+            if (keyword) params.push('keyword=' + encodeURIComponent(keyword));
+            if (startDate) params.push('start_date=' + encodeURIComponent(startDate));
+            if (endDate) params.push('end_date=' + encodeURIComponent(endDate));
+            if (params.length > 0) url += '?' + params.join('&');
+
+            $.ajax({
+                url: url, method: 'GET',
+                success: function(response) {
+                    allData = response.data;
+                    var t = response.last_update;
+                    if (t) $('#updateTime').text(t);
+                    updateCounts();
+                    renderTable();
+                },
+                error: function() { alert('搜索失败'); }
+            });
+        }
+
+        function resetFilters() {
+            $('#searchInput').val('');
+            $('#startDate').val('2026-01-01');
+            $('#endDate').val('');
+            loadData();
+        }
+
+        function updateCounts() {
+            $('#completedCount').text(allData.completed.length);
+            $('#ongoingCount').text(allData.ongoing.length);
+            $('#pendingCount').text(allData.pending.length);
+        }
+
+        function switchTab(status) {
+            currentTab = status;
+            sortField = '';
+            sortDir = 'desc';
+            currentPage = 1;
+            $('.tab-btn').removeClass('active-completed active-ongoing active-pending');
+            $('.tab-btn[data-status="' + status + '"]').addClass('active-' + status);
+            renderTable();
+            if (status === 'completed') {
+                loadSummary();
+            } else {
+                $('#summarySection').hide();
+            }
+        }
+
+        function getColumns(status) {
+            if (status === 'completed') {
+                return [
+                    { key: 'stock_code', label: '股票代码', sortable: true },
+                    { key: 'stock_name', label: '股票名称', sortable: true },
+                    { key: 'implementation_status', label: '实施状态', sortable: true },
+                    { key: 'actual_shares', label: '已回购数量', sortable: true, type: 'shares' },
+                    { key: 'actual_amount', label: '回购总成本', sortable: true, type: 'money' },
+                    { key: 'avg_price', label: '回购均价', sortable: true, type: 'price' },
+                    { key: 'repurchase_finish_date', label: '回购完成日', sortable: true, type: 'date' },
+                    { key: 'progress', label: '回购进度', sortable: true, type: 'progress' },
+                    { key: 'return_5', label: 'T+5收益', sortable: false, type: 'return' },
+                    { key: 'return_10', label: 'T+10收益', sortable: false, type: 'return' },
+                    { key: 'return_20', label: 'T+20收益', sortable: false, type: 'return' },
+                    { key: 'return_30', label: 'T+30收益', sortable: false, type: 'return' },
+                    { key: 'latest_announcement_date', label: '最新公告日', sortable: true, type: 'date' },
+                    { key: 'eastmoney_url', label: '链接', sortable: false, type: 'link' },
+                ];
+            } else if (status === 'ongoing') {
+                return [
+                    { key: 'stock_code', label: '股票代码', sortable: true },
+                    { key: 'stock_name', label: '股票名称', sortable: true },
+                    { key: 'implementation_status', label: '实施状态', sortable: true },
+                    { key: 'actual_shares', label: '已回购数量', sortable: true, type: 'shares' },
+                    { key: 'actual_amount', label: '回购总成本', sortable: true, type: 'money' },
+                    { key: 'avg_price', label: '回购均价', sortable: true, type: 'price' },
+                    { key: 'progress', label: '回购进度', sortable: true, type: 'progress' },
+                    { key: 'latest_announcement_date', label: '最新公告日', sortable: true, type: 'date' },
+                    { key: 'repurchase_end_date', label: '回购期限', sortable: true, type: 'date' },
+                    { key: 'eastmoney_url', label: '链接', sortable: false, type: 'link' },
+                ];
+            } else {
+                return [
+                    { key: 'stock_code', label: '股票代码', sortable: true },
+                    { key: 'stock_name', label: '股票名称', sortable: true },
+                    { key: 'implementation_status', label: '实施状态', sortable: true },
+                    { key: 'plan_amount_min', label: '计划金额(下限)', sortable: true, type: 'money' },
+                    { key: 'plan_amount_max', label: '计划金额(上限)', sortable: true, type: 'money' },
+                    { key: 'plan_price_lower', label: '计划价格(下限)', sortable: true, type: 'price' },
+                    { key: 'plan_price_upper', label: '计划价格(上限)', sortable: true, type: 'price' },
+                    { key: 'latest_announcement_date', label: '最新公告日', sortable: true, type: 'date' },
+                    { key: 'eastmoney_url', label: '链接', sortable: false, type: 'link' },
+                ];
+            }
+        }
+
+        function renderTable() {
+            const columns = getColumns(currentTab);
+            let data = allData[currentTab] || [];
+
+            if (sortField) {
+                data = [...data].sort((a, b) => {
+                    let va = a[sortField] || 0;
+                    let vb = b[sortField] || 0;
+                    if (typeof va === 'string') {
+                        return sortDir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+                    }
+                    return sortDir === 'asc' ? va - vb : vb - va;
+                });
+            }
+            
+            sortedData = data;
+            const totalItems = data.length;
+            const totalPages = Math.ceil(totalItems / pageSize) || 1;
+            
+            if (currentPage > totalPages) currentPage = totalPages;
+            
+            const startIndex = (currentPage - 1) * pageSize;
+            const endIndex = Math.min(startIndex + pageSize, totalItems);
+            const pageData = data.slice(startIndex, endIndex);
+
+            let headHtml = '<tr>';
+            columns.forEach(col => {
+                let sortIcon = '';
+                let sortedClass = '';
+                if (col.sortable) {
+                    if (sortField === col.key) {
+                        sortedClass = ' sorted';
+                        sortIcon = sortDir === 'asc' ? ' <i class="bi bi-sort-up sort-icon"></i>' : ' <i class="bi bi-sort-down sort-icon"></i>';
+                    } else {
+                        sortIcon = ' <i class="bi bi-sort-down sort-icon"></i>';
+                    }
+                }
+                headHtml += `<th class="${sortedClass}" ${col.sortable ? `onclick="sortBy('${col.key}')"` : ''}>${col.label}${sortIcon}</th>`;
+            });
+            headHtml += '</tr>';
+            $('#tableHead').html(headHtml);
+
+            if (totalItems === 0) {
+                $('#tableBody').html(`<tr class="empty-row"><td colspan="${columns.length}"><i class="bi bi-inbox" style="font-size:2rem"></i><br>无相关数据</td></tr>`);
+                $('#paginationWrapper').hide();
+                return;
+            }
+
+            let bodyHtml = '';
+            pageData.forEach((item, idx) => {
+                const realIndex = startIndex + idx;
+                bodyHtml += '<tr style="cursor:pointer" onclick="showDetail(\'' + currentTab + '\',' + realIndex + ')">';
+                columns.forEach(col => {
+                    bodyHtml += '<td>' + formatCell(item, col) + '</td>';
+                });
+                bodyHtml += '</tr>';
+            });
+            $('#tableBody').html(bodyHtml);
+            
+            renderPagination(totalItems, totalPages);
+        }
+        
+        function renderPagination(totalItems, totalPages) {
+            $('#paginationWrapper').show();
+            $('#paginationInfo').text(`共 ${totalItems} 条，第 ${currentPage}/${totalPages} 页`);
+            
+            let html = '';
+            html += `<button class="page-btn" onclick="goToPage(1)" ${currentPage === 1 ? 'disabled' : ''}><i class="bi bi-chevron-double-left"></i></button>`;
+            html += `<button class="page-btn" onclick="goToPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}><i class="bi bi-chevron-left"></i></button>`;
+            
+            let startPage = Math.max(1, currentPage - 2);
+            let endPage = Math.min(totalPages, startPage + 4);
+            if (endPage - startPage < 4) startPage = Math.max(1, endPage - 4);
+            
+            for (let i = startPage; i <= endPage; i++) {
+                html += `<button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`;
+            }
+            
+            html += `<button class="page-btn" onclick="goToPage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}><i class="bi bi-chevron-right"></i></button>`;
+            html += `<button class="page-btn" onclick="goToPage(${totalPages})" ${currentPage === totalPages ? 'disabled' : ''}><i class="bi bi-chevron-double-right"></i></button>`;
+            
+            html += `<span class="page-jump">跳至<input type="number" min="1" max="${totalPages}" value="${currentPage}" onkeypress="if(event.key==='Enter'){jumpToPage(this.value,${totalPages})}">页</span>`;
+            
+            $('#paginationControls').html(html);
+        }
+        
+        function goToPage(page) {
+            const totalPages = Math.ceil(sortedData.length / pageSize) || 1;
+            if (page < 1) page = 1;
+            if (page > totalPages) page = totalPages;
+            currentPage = page;
+            renderTable();
+        }
+        
+        function jumpToPage(page, maxPage) {
+            let p = parseInt(page);
+            if (isNaN(p) || p < 1) p = 1;
+            if (p > maxPage) p = maxPage;
+            goToPage(p);
+        }
+
+        function formatCell(item, col) {
+            const val = item[col.key];
+            switch (col.type) {
+                case 'shares':
+                    if (!val && val !== 0) return '-';
+                    if (val === 0) return '-';
+                    if (val >= 1e8) return '<span class="text-shares">' + (val / 1e8).toFixed(2) + '亿股</span>';
+                    if (val >= 1e4) return '<span class="text-shares">' + (val / 1e4).toFixed(2) + '万股</span>';
+                    return '<span class="text-shares">' + val.toFixed(0) + '股</span>';
+                case 'money':
+                    if (!val && val !== 0) return '-';
+                    if (val === 0) return '-';
+                    if (val >= 1e8) return '<span class="text-money">' + (val / 1e8).toFixed(2) + '亿</span>';
+                    if (val >= 1e4) return '<span class="text-money">' + (val / 1e4).toFixed(2) + '万</span>';
+                    return '<span class="text-money">' + val.toFixed(2) + '元</span>';
+                case 'price':
+                    if (!val && val !== 0) return '-';
+                    return val.toFixed(2) + '元';
+                case 'percent':
+                    if (!val && val !== 0) return '-';
+                    return val.toFixed(4) + '%';
+                case 'date':
+                    return val ? '<span class="text-date">' + val + '</span>' : '-';
+                case 'progress':
+                    const p = val || 0;
+                    let barColor = '#6c757d';
+                    if (currentTab === 'completed') barColor = '#28a745';
+                    else if (currentTab === 'ongoing') barColor = '#ffc107';
+                    if (p >= 85) {
+                        return `<div class="progress-cell"><div class="progress-mini"><div class="progress-mini-bar" style="width:${Math.min(p,100)}%;background:${barColor}"></div><span class="progress-mini-text" style="color:#fff;justify-content:center;left:0">${p.toFixed(1)}%</span></div></div>`;
+                    } else {
+                        return `<div class="progress-cell"><div class="progress-mini"><div class="progress-mini-bar" style="width:${Math.min(p,100)}%;background:${barColor}"></div><span class="progress-mini-text" style="color:#333;left:${Math.min(p,100)+2}%">${p.toFixed(1)}%</span></div></div>`;
+                    }
+                case 'cancel':
+                    const cs = item.cancel_shares;
+                    const cd = item.cancel_date;
+                    const cp = item.cancel_progress;
+                    if (cp === 100) return '<span class="cancel-done">已注销</span>';
+                    if (cp === -1 || (cs && cs > 0)) return '<span class="cancel-ing">注销中</span>';
+                    return '<span class="cancel-none">未注销</span>';
+                case 'return':
+                    const days = col.key.replace('return_', '');
+                    const stockRet = item['return_' + days + '_stock'];
+                    const indexRet = item['return_' + days + '_index'];
+                    const excessRet = item['return_' + days + '_excess'];
+                    if (stockRet === null || stockRet === undefined) return '<span class="text-muted">-</span>';
+                    const stockClass = stockRet >= 0 ? 'text-success' : 'text-danger';
+                    const indexClass = indexRet >= 0 ? 'text-success' : 'text-danger';
+                    const excessClass = excessRet >= 0 ? 'text-success' : 'text-danger';
+                    return `<div class="return-cell">
+                        <span class="${stockClass}" title="个股">${stockRet >= 0 ? '+' : ''}${stockRet.toFixed(2)}%</span>
+                        <span class="text-muted">/</span>
+                        <span class="${indexClass}" title="大盘">${indexRet >= 0 ? '+' : ''}${indexRet.toFixed(2)}%</span>
+                        <span class="text-muted">/</span>
+                        <span class="${excessClass}" title="超额">${excessRet >= 0 ? '+' : ''}${excessRet.toFixed(2)}%</span>
+                    </div>`;
+                case 'link':
+                    if (val) return `<a href="${val}" target="_blank" class="link-icon" onclick="event.stopPropagation()" title="东方财富详情"><i class="bi bi-globe2"></i></a>`;
+                    return '-';
+                default:
+                    if (col.key === 'stock_code') return `<span class="stock-code">${val || '-'}</span>`;
+                    if (col.key === 'stock_name') return `<span class="stock-name">${val || '-'}</span>`;
+                    return val || '-';
+            }
+        }
+
+        function sortBy(field) {
+            if (sortField === field) {
+                sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+            } else {
+                sortField = field;
+                sortDir = 'desc';
+            }
+            currentPage = 1;
+            renderTable();
+        }
+
+        function showDetail(status, index) {
+            const item = sortedData[index];
+            if (!item) return;
+            $('#detailModalTitle').html(item.stock_code + ' - ' + item.stock_name);
+
+            let html = '<div class="detail-section"><h6><i class="bi bi-info-circle"></i> 基本信息</h6><table class="table table-bordered table-sm"><tbody>';
+            html += `<tr><td>证券代码</td><td>${item.stock_code}</td></tr>`;
+            html += `<tr><td>证券简称</td><td>${item.stock_name}</td></tr>`;
+            html += `<tr><td>实施状态</td><td>${item.implementation_status || '-'}</td></tr>`;
+            if (item.share_type) html += `<tr><td>股份类型</td><td>${item.share_type}</td></tr>`;
+            html += '</tbody></table></div>';
+
+            html += '<div class="detail-section"><h6><i class="bi bi-cash-stack"></i> 回购信息</h6><table class="table table-bordered table-sm"><tbody>';
+            if (item.plan_amount_min || item.plan_amount_max) {
+                html += `<tr><td>计划金额</td><td>${formatMoney(item.plan_amount_min)} ~ ${formatMoney(item.plan_amount_max)}</td></tr>`;
+            }
+            if (item.plan_price_lower || item.plan_price_upper) {
+                html += `<tr><td>计划价格</td><td>${formatPrice(item.plan_price_lower)} ~ ${formatPrice(item.plan_price_upper)}</td></tr>`;
+            }
+            if (item.actual_shares) html += `<tr><td>已回购数量</td><td class="text-danger fw-bold">${formatShares(item.actual_shares)}</td></tr>`;
+            if (item.actual_amount) html += `<tr><td>回购总成本</td><td class="text-success fw-bold">${formatMoney(item.actual_amount)}</td></tr>`;
+            if (item.avg_price) html += `<tr><td>回购均价</td><td>${item.avg_price.toFixed(2)}元</td></tr>`;
+            const prog = item.progress || 0;
+            html += `<tr><td>回购进度</td><td><div class="progress" style="height:20px;border-radius:10px"><div class="progress-bar" style="width:${Math.min(prog,100)}%;border-radius:10px">${prog.toFixed(1)}%</div></div></td></tr>`;
+            html += `<tr><td>最新公告日</td><td>${item.latest_announcement_date || '-'}</td></tr>`;
+            if (item.repurchase_finish_date) html += `<tr><td>回购完成日</td><td>${item.repurchase_finish_date}</td></tr>`;
+            if (item.repurchase_end_date) html += `<tr><td>回购期限</td><td>${item.repurchase_end_date}</td></tr>`;
+            if (item.repurchase_purpose) html += `<tr><td>回购目的</td><td>${item.repurchase_purpose}</td></tr>`;
+            if (item.repurchase_remark) html += `<tr><td>回购备注</td><td>${item.repurchase_remark}</td></tr>`;
+            html += '</tbody></table></div>';
+
+            if (status === 'completed') {
+                html += '<div class="detail-section"><h6><i class="bi bi-graph-up"></i> 收益统计</h6><table class="table table-bordered table-sm"><tbody>';
+                
+                const periods = [
+                    { days: 5, label: 'T+5' },
+                    { days: 10, label: 'T+10' },
+                    { days: 20, label: 'T+20' },
+                    { days: 30, label: 'T+30' }
+                ];
+                
+                periods.forEach(p => {
+                    const stockRet = item['return_' + p.days + '_stock'];
+                    const indexRet = item['return_' + p.days + '_index'];
+                    const excessRet = item['return_' + p.days + '_excess'];
+                    
+                    html += `<tr><td rowspan="3" style="vertical-align:middle;font-weight:600">${p.label}</td><td>个股收益</td>`;
+                    if (stockRet !== null && stockRet !== undefined) {
+                        const cls = stockRet >= 0 ? 'text-success' : 'text-danger';
+                        html += `<td class="${cls} fw-bold">${stockRet >= 0 ? '+' : ''}${stockRet.toFixed(2)}%</td></tr>`;
+                    } else {
+                        html += `<td class="text-muted">-</td></tr>`;
+                    }
+                    
+                    html += `<tr><td>大盘收益</td>`;
+                    if (indexRet !== null && indexRet !== undefined) {
+                        const cls = indexRet >= 0 ? 'text-success' : 'text-danger';
+                        html += `<td class="${cls}">${indexRet >= 0 ? '+' : ''}${indexRet.toFixed(2)}%</td></tr>`;
+                    } else {
+                        html += `<td class="text-muted">-</td></tr>`;
+                    }
+                    
+                    html += `<tr><td>超额收益</td>`;
+                    if (excessRet !== null && excessRet !== undefined) {
+                        const cls = excessRet >= 0 ? 'text-success' : 'text-danger';
+                        html += `<td class="${cls} fw-bold">${excessRet >= 0 ? '+' : ''}${excessRet.toFixed(2)}%</td></tr>`;
+                    } else {
+                        html += `<td class="text-muted">-</td></tr>`;
+                    }
+                });
+                
+                html += '</tbody></table></div>';
+            }
+
+            $('#detailModalBody').html(html);
+
+            if (item.eastmoney_url) {
+                $('#eastmoneyLink').attr('href', item.eastmoney_url).show();
+            } else {
+                $('#eastmoneyLink').hide();
+            }
+
+            new bootstrap.Modal(document.getElementById('detailModal')).show();
+        }
+
+        function formatMoney(amount) {
+            if (!amount && amount !== 0) return '-';
+            if (amount === 0) return '-';
+            if (amount >= 1e8) return (amount / 1e8).toFixed(2) + '亿';
+            if (amount >= 1e4) return (amount / 1e4).toFixed(2) + '万';
+            return amount.toFixed(2) + '元';
+        }
+
+        function formatShares(shares) {
+            if (!shares && shares !== 0) return '-';
+            if (shares === 0) return '-';
+            if (shares >= 1e8) return (shares / 1e8).toFixed(2) + '亿股';
+            if (shares >= 1e4) return (shares / 1e4).toFixed(2) + '万股';
+            return shares.toFixed(0) + '股';
+        }
+
+        function formatPrice(val) {
+            if (!val && val !== 0) return '-';
+            return val.toFixed(2) + '元';
+        }
+
+        function exportData() {
+            const keyword = $('#searchInput').val().trim();
+            const startDate = $('#startDate').val();
+            const endDate = $('#endDate').val();
+            let url = '/api/buyback/export?status=' + currentTab;
+            if (keyword) url += '&keyword=' + encodeURIComponent(keyword);
+            if (startDate) url += '&start_date=' + encodeURIComponent(startDate);
+            if (endDate) url += '&end_date=' + encodeURIComponent(endDate);
+
+            $.ajax({
+                url: url, method: 'GET',
+                success: function(response) {
+                    if (response.status !== 'success') { alert('导出失败'); return; }
+                    const data = response.data;
+                    if (!data.length) { alert('无数据可导出'); return; }
+                    const headers = response.headers;
+                    let csv = '\uFEFF' + headers.join(',') + '\n';
+                    data.forEach(row => {
+                        csv += headers.map(h => {
+                            let v = row[h] || '';
+                            v = String(v).replace(/"/g, '""');
+                            if (String(v).includes(',') || String(v).includes('\n') || String(v).includes('"')) v = '"' + v + '"';
+                            return v;
+                        }).join(',') + '\n';
+                    });
+                    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                    const link = document.createElement('a');
+                    link.href = URL.createObjectURL(blob);
+                    const statusName = currentTab === 'completed' ? '已回购完成' : (currentTab === 'ongoing' ? '回购进行中' : '未回购');
+                    link.download = statusName + '_' + new Date().toISOString().slice(0,10) + '.csv';
+                    link.click();
+                },
+                error: function() { alert('导出失败'); }
+            });
+        }
+    </script>
+</body>
+</html>
